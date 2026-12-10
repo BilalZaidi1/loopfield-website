@@ -3,16 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { mark, palette, springs, territory } from './brand';
 
 /*
- * The site mirrors the app's dark tokens. These tests read the app's own source files, so a colour or spring
- * changed in the app fails here until the site follows.
+ * The site mirrors the app's dark tokens. The app is in the loopfield repository, so these tests read a copy of its
+ * theme files in brand-source/ (see the README there). Refresh the copy when the app's look changes: a colour or
+ * spring the app moved then fails here until the site follows.
  */
-const apps = new URL('../../../', import.meta.url);
-const read = (path: string) => readFileSync(new URL(path, apps), 'utf8');
+const root = new URL('../../', import.meta.url);
+const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 
-const tokens = read('mobile/src/theme/tokens.ts');
-const motion = read('mobile/src/theme/motion.ts');
-const brandTsx = read('mobile/src/components/Brand.tsx');
-const css = read('web/src/app/globals.css');
+const tokens = read('brand-source/tokens.ts.txt');
+const motion = read('brand-source/motion.ts.txt');
+const brandTsx = read('brand-source/Brand.tsx.txt');
+const css = read('src/app/globals.css');
 
 function block(src: string, name: string): string {
   const match = src.match(new RegExp(`const ${name}[^=]*=\\s*\\{([\\s\\S]*?)\\n\\};`));

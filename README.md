@@ -1,23 +1,27 @@
-# Loopfield marketing site (`apps/web`)
+# Loopfield marketing site
 
 One scroll-driven page that sells the app. A 3D hex city sits behind it, and the store buttons lead to the App Store
 and Google Play. Next.js 16 App Router on Vercel. The page is static, and only `/get` and the waitlist API run on the
 server.
 
 ```bash
-npm install                      # from the repo root (npm workspaces)
-npm run dev -w @loopfield/web    # http://localhost:3200
-npm run build -w @loopfield/web && npm run start -w @loopfield/web
-npm run typecheck -w @loopfield/web
-npm run lint -w @loopfield/web
-npm test -w @loopfield/web       # brand drift, store links, springs, hex geometry, waitlist tokens
+npm install          # Node 22 (.nvmrc)
+npm run dev          # http://localhost:3200
+npm run build && npm run start
+npm run typecheck
+npm run lint
+npm test             # brand drift, store links, springs, hex geometry, waitlist tokens
 ```
+
+The app, back office, worker and database are in the `loopfield` repository. The site was built there, in
+`apps/web`, and moved here with its history on 10 Dec 2026. Comments that name `apps/mobile/…` or `docs/…` mean
+files in that repository. CI (`.github/workflows/ci.yml`) runs the type check, lint, tests and build on every pull
+request and on `main`.
 
 Add `?tier=high|mid|low|none` to the URL to force a 3D tier. `none` shows the still fallback.
 
-`tsconfig.json` carries its own settings and does not extend the repo's `tsconfig.base.json`. On Vercel the site is
-built from `apps/web` alone, and Turbopack will not read a settings file above that folder. If the base settings
-change, copy the change here by hand.
+`tsconfig.json` carries all its settings. They started as a copy of the `loopfield` repository's
+`tsconfig.base.json`, which the site no longer follows.
 
 ## Configuration
 
@@ -53,7 +57,8 @@ link's token never does (`src/lib/insights.ts`).
   `src/three/fieldMaterial.ts` animates it on the GPU with the app's pop spring. The page quotes the same numbers
   the scene shows (66 cells claimed, 22 lost, 15 reclaimed).
 - **Brand.** `src/theme/brand.ts` mirrors the app's tokens, springs and mark. `brand.test.ts` fails if they drift
-  from `apps/mobile` or from `globals.css`.
+  from the copy of the app's theme files in `brand-source/` or from `globals.css`. Refresh that copy when the app's
+  look changes (`brand-source/README.md`).
 - **Store buttons** all go through `/get`, which picks the store, adds the campaign and records `store_redirect` on
   the server. An inline script marks the visitor's phone before first paint, so each phone sees only its own store.
   Apple's badge rules are kept: App Store first, never animated, official artwork only.
@@ -68,8 +73,13 @@ link's token never does (`src/lib/insights.ts`).
 - 3D bundle, loaded once the browser is idle: about 292 KB gzipped (budget 300 KB).
 - HTML: 25 KB gzipped. CSS: 12 KB gzipped.
 
+## Deploying
+
+Vercel project `loopfield-web` (team Futurama Labs) serves www.loopfield.live: a preview for every push, production
+from `main`, with this repository's root as its root directory. Environment variables live in the project's settings
+(Configuration, above).
+
 ## Not done yet
 
 - Official badge SVGs (`public/badges`), real app screenshots (the tour uses HTML mock screens with invented data),
   and the reviewed privacy policy and terms (the pages say "pilot draft").
-- A Vercel project (`loopfield-web`, root directory `apps/web`) and the domain.
