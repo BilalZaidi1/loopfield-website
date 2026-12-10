@@ -14,3 +14,9 @@ They end in `.txt` so the site's type check and lint leave them alone.
 
 When the app's colours, springs or mark change, copy the three files here again and run `npm test`. Anything that
 fails is what the site must follow, in `src/theme/brand.ts` and `src/app/globals.css`.
+
+Nobody has to remember: every Monday `.github/workflows/brand-drift.yml` compares these copies with the app's files on
+`enhancements` and opens an issue labelled `brand-drift` when they differ, then closes it once the copy matches again.
+A pull request that changes this folder fails the same check until the copy matches. Run it any time from the
+repository's Actions tab ("Brand drift", Run workflow). If the app's work moves to `main`, change `APP_REF` in the
+workflow; if `loopfield` becomes private, add a read-only token for it as the repository secret `APP_REPO_TOKEN`.

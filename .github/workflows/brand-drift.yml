@@ -1,0 +1,89 @@
+name: Brand drift
+
+# The site mirrors the app's look from a copy of three theme files in brand-source/. This compares that copy with the
+# app's own files. Weekly, it opens an issue labelled brand-drift when they differ, and closes it once they match
+# again. On a pull request that changes brand-source/, it fails while the copy still differs.
+on:
+  schedule:
+    - cron: '17 6 * * 1' # Mondays, 06:17 UTC (11:17 in Karachi)
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'brand-source/**'
+      - '.github/workflows/brand-drift.yml'
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  APP_REPO: BilalZaidi1/loopfield
+  # The branch with the app's current code. Change it to main when the app's work moves there.
+  APP_REF: enhancements
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare brand-source/ with the app
+        id: compare
+        env:
+          # Enough while loopfield is public. If it goes private, add a read-only token for it as APP_REPO_TOKEN.
+          GH_TOKEN: ${{ secrets.APP_REPO_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$APP_REPO/commits/$APP_REF" --jq .sha)
+          changed=""
+          for pair in tokens.ts.txt:apps/mobile/src/theme/tokens.ts \
+                      motion.ts.txt:apps/mobile/src/theme/motion.ts \
+                      Brand.tsx.txt:apps/mobile/src/components/Brand.tsx; do
+            copy="brand-source/${pair%%:*}"
+            source="${pair#*:}"
+            gh api -H "Accept: application/vnd.github.raw" "repos/$APP_REPO/contents/$source?ref=$sha" > "$RUNNER_TEMP/app-file"
+            if cmp -s "$RUNNER_TEMP/app-file" "$copy"; then
+              echo "same:    $source"
+            else
+              echo "differs: $source"
+              changed="$changed $source"
+            fi
+          done
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "changed=${changed# }" >> "$GITHUB_OUTPUT"
+
+      - name: Fail while the copy differs from the app
+        if: github.event_name == 'pull_request' && steps.compare.outputs.changed != ''
+        env:
+          CHANGED: ${{ steps.compare.outputs.changed }}
+        run: |
+          echo "brand-source/ does not match the app's $CHANGED on $APP_REF. Copy them again (see brand-source/README.md)." >&2
+          exit 1
+
+      - name: Open or close the drift issue
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGED: ${{ steps.compare.outputs.changed }}
+          SHA: ${{ steps.compare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          open=$(gh issue list --label brand-drift --state open --json number --jq '.[0].number // empty' || true)
+          if [ -n "$CHANGED" ]; then
+            files=$(for f in $CHANGED; do printf -- '- `%s`\n' "$f"; done)
+            body=$(printf '%s\n\n%s\n\n%s\n' \
+              "The app's look changed: the site's copy in \`brand-source/\` no longer matches the app (\`$APP_REPO\`, \`$APP_REF\` at \`${SHA:0:7}\`). Changed:" \
+              "$files" \
+              "To refresh, copy those files into \`brand-source/\` (as \`tokens.ts.txt\`, \`motion.ts.txt\` and \`Brand.tsx.txt\`) in a pull request, run \`npm test\`, and follow what the brand test reports in \`src/theme/brand.ts\` and \`src/app/globals.css\`. This issue closes itself once the copy matches.")
+            if [ -z "$open" ]; then
+              gh label create brand-drift --color D93F0B --description "The site's copy of the app's theme is behind" 2>/dev/null || true
+              gh issue create --title "The app's look changed: refresh brand-source/" --label brand-drift --body "$body"
+            else
+              gh issue edit "$open" --body "$body"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "brand-source/ matches the app again ($APP_REF at ${SHA:0:7})."
+          else
+            echo "brand-source/ matches the app ($APP_REF at ${SHA:0:7})."
+          fi
