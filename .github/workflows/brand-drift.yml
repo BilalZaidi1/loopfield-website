@@ -19,7 +19,7 @@ permissions:
 env:
   APP_REPO: BilalZaidi1/loopfield
   # The branch with the app's current code. Change it to main when the app's work moves there.
-  APP_REF: enhancements
+  APP_REF: main
 
 jobs:
   compare:
